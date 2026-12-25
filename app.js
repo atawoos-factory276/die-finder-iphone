@@ -19,6 +19,34 @@ var q = { l: '', w: '', h: '', t: '2', tw: '2', th: '2', split: false, rotate: t
 var allQuery = '';
 var sortBy = 'closest', catFilter = 'الكل', shelfFilter = 'all', exactOnly = false;
 var pickedShelf = 2, draft = null, syncStatus = '';
+var pendingDeepDieId = null;
+
+function extractDieId(raw) {
+  var s = String(raw || '').trim();
+  if (!s) return null;
+  var m = s.match(/[?&]die=(\d+)/i) || s.match(/DIE[:\-\s]*(\d+)/i) || s.match(/^(\d+)$/);
+  return m ? Number(m[1]) : null;
+}
+
+function tryOpenDeepLink(raw) {
+  var id = extractDieId(raw);
+  if (id == null) return false;
+  var d = findDie(id);
+  if (!d) {
+    for (var i = 0; i < dies.length; i++) {
+      if (String(dies[i].s) === String(id)) { d = dies[i]; break; }
+    }
+  }
+  if (d) {
+    pendingDeepDieId = null;
+    stack = [[home, null]];
+    cur = [detail, d.id];
+    show();
+    return true;
+  }
+  pendingDeepDieId = id;
+  return false;
+}
 
 function $(i) { return document.getElementById(i); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -95,7 +123,9 @@ function pullFromCloud(silent) {
         dies = rows;
         persist();
         syncStatus = '✓ متصل بالسحابة (' + dies.length + ')';
-        if (changed && cur && cur[0] !== edit && cur[0] !== size && cur[0] !== byName) {
+        if (pendingDeepDieId != null) {
+          tryOpenDeepLink(pendingDeepDieId);
+        } else if (changed && cur && cur[0] !== edit && cur[0] !== size && cur[0] !== byName) {
           show();
         } else if (cur && cur[0] === home) {
           var sb = document.querySelector('.sync-bar');
@@ -407,6 +437,7 @@ function saveCfg() {
 })();
 
 go(home);
+tryOpenDeepLink(location.search);
 pullFromCloud(true);
 setInterval(function () { if (document.visibilityState === 'visible') pullFromCloud(true); }, 8000);
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') pullFromCloud(true); });

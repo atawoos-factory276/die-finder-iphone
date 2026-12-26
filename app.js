@@ -73,7 +73,16 @@ function show() {
   app.classList.add(navDir === 'back' ? 'page-enter-back' : 'page-enter-fwd');
   scrollTo(0, 0);
 }
-function head(t) { return '<div class="row"><button style="flex:0 0 92px;min-height:50px" onclick="back()">رجوع</button><h2>' + t + '</h2></div>'; }
+var SETTINGS_SYNC_ICON = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' +
+  '<path d="M15 11.2a3.2 3.2 0 0 0-5.4-1.4" stroke="#2563EB" stroke-width="2"/>' +
+  '<polyline points="9.2 8.2 9.4 10.1 11.2 9.9" stroke="#2563EB" stroke-width="2"/>' +
+  '<path d="M9 12.8a3.2 3.2 0 0 0 5.4 1.4" stroke="#059669" stroke-width="2"/>' +
+  '<polyline points="14.8 15.8 14.6 13.9 12.8 14.1" stroke="#059669" stroke-width="2"/>' +
+  '</svg>';
+function head(t) {
+  return '<div class="page-head"><h2>' + t + '</h2></div>';
+}
 function findDie(id) { for (var i = 0; i < dies.length; i++) if (dies[i].id === id) return dies[i]; return null; }
 function persist() { writeLS(DIES_KEY, JSON.stringify(dies)); }
 
@@ -199,22 +208,26 @@ function home() {
   var setupBanner = (!cfg.TURSO_TOKEN) ? '<button class="banner" style="font-size:18px" onclick="go(settings)">⚠ أدخل مفتاح المزامنة (مرة واحدة فقط)</button>' : '';
   app.innerHTML =
     '<div class="thumb-zone">' +
-    '<h1>الاسطمبات <span style="font-size:19px;color:#475569">(' + dies.length + ')</span></h1>' +
+    '<div class="home-top">' +
+      '<h1>الاسطمبات</h1>' +
+    '</div>' +
     setupBanner +
     '<button class="blue big" onclick="go(size)">بحث بالمقاس</button>' +
     '<button class="dark big" onclick="go(byName)">بحث بالاسم</button>' +
     '<button onclick="go(allDies)">كل الاسطمبات (' + dies.length + ')</button>' +
     '<button onclick="go(shelves)">الأرفف والمربعات</button>' +
     '<button onclick="go(edit)">+ اسطمبة جديدة</button>' +
-    '<button style="min-height:48px;font-size:17px;color:#475569" onclick="go(settings)">الإعدادات والمزامنة</button>' +
-    '<div class="sync-bar">' + esc(syncStatus || 'نسخة iPhone PWA') + '</div>' +
+    '<div class="home-footer">' +
+      '<button type="button" class="gear-btn" aria-label="الإعدادات والمزامنة" onclick="go(settings)">' + SETTINGS_SYNC_ICON + '</button>' +
+      '<div class="sync-bar">' + esc(syncStatus || 'نسخة iPhone PWA') + '</div>' +
+    '</div>' +
     '</div>';
 }
 
 function size() {
   function f(k, label) {
-    return '<div class="row"><span style="flex:0 0 120px;font-size:20px">' + label + '</span>' +
-      '<input type="text" inputmode="decimal" value="' + esc(q[k]) + '" oninput="this.value=sanitizeDec(this.value);q.' + k + '=this.value"></div>';
+    return '<div class="dim-row"><span class="dim-lbl">' + label + '</span>' +
+      '<input type="text" inputmode="decimal" maxlength="6" value="' + esc(q[k]) + '" oninput="this.value=sanitizeDec(this.value);q.' + k + '=this.value"></div>';
   }
   app.innerHTML = '<div class="thumb-zone">' + head('المقاس بالسنتي') +
     '<form onsubmit="event.preventDefault();search()">' +
@@ -246,7 +259,10 @@ function filterSortBar(isSize, cbName) {
       '<button class="chip' + (shelfFilter === 'all' ? ' on' : '') + '" onclick="shelfFilter=\'all\';' + cbName + '()">كل الأرفف</button>' +
       shs.map(function (s) { return '<button class="chip' + (shelfFilter === String(s) ? ' on' : '') + '" onclick="shelfFilter=\'' + s + '\';' + cbName + '()">رف ' + s + '</button>'; }).join('') +
     '</div>' +
-    '<div class="chips"><span>النوع:</span>' + cats.slice(0, 12).map(function (c) { return '<button class="chip' + (catFilter === c ? ' on' : '') + '" onclick="catFilter=\'' + esc(c).replace(/'/g, "\\'") + '\';' + cbName + '()">' + esc(c) + '</button>'; }).join('') + '</div></div>';
+    '<div style="display:flex;align-items:center;gap:10px;margin-top:8px"><span style="flex:0 0 54px;font-size:16px">النوع:</span>' +
+      '<select onchange="catFilter=this.value;' + cbName + '()">' +
+        cats.map(function (c) { return '<option value="' + esc(c) + '"' + (catFilter === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') +
+      '</select></div></div>';
 }
 
 function sortList(arr, isSize) {
@@ -333,7 +349,12 @@ function shelves() {
   var boxes = {}; dies.forEach(function (d) { if (+d.r === +pickedShelf && d.b != null) boxes[d.b] = (boxes[d.b] || 0) + 1; });
   var bKeys = Object.keys(boxes).map(Number).sort(function (a, b) { return a - b; });
   app.innerHTML = head('الأرفف والمربعات') +
-    '<div class="row">' + shs.map(function (s) { return '<button class="' + (s === pickedShelf ? 'blue' : '') + '" onclick="pickedShelf=' + s + ';shelves()">رف ' + s + '</button>'; }).join('') + '</div>' +
+    '<div class="shelf-panel">' +
+      '<div class="section-lbl">الأرفف</div>' +
+      '<div class="shelf-tabs">' + shs.map(function (s) { return '<button type="button" class="shelf-tab' + (s === pickedShelf ? ' blue' : '') + '" onclick="pickedShelf=' + s + ';shelves()">رف ' + s + '</button>'; }).join('') + '</div>' +
+    '</div>' +
+    '<div class="shelf-divider"></div>' +
+    '<div class="section-lbl">المربعات في رف ' + pickedShelf + '</div>' +
     '<div class="grid">' + bKeys.map(function (b) { return '<button class="boxb" onclick="go(boxList,' + b + ')">مربع ' + b + '<small>' + boxes[b] + ' اسطمبة</small></button>'; }).join('') + '</div>';
 }
 function boxList(b) {
@@ -347,7 +368,7 @@ function detail(id) {
     (d.photo_data ? '<img src="' + d.photo_data + '">' : '') +
     '<div class="row"><div class="sign">رف<b>' + esc(d.r == null ? '؟' : d.r) + '</b></div><div class="sign">مربع<b>' + esc(d.b == null ? '؟' : d.b) + '</b></div></div>' +
     dimHtml(d) + '<p style="text-align:center">رقم ' + esc(d.s) + ' • ' + esc(d.d) + '</p>' +
-    '<button class="green" onclick="shareText(window._lastShare)">مشاركة واتساب</button>' +
+    '<button class="green" onclick="shareText(window._lastShare)">مشاركة</button>' +
     '<button class="dark" onclick="go(edit,' + id + ')">تعديل</button>';
 }
 
@@ -369,6 +390,12 @@ function handleIosPhoto(input) {
   reader.readAsDataURL(file);
 }
 
+function onDraftCatSelect(val, id) {
+  if (!draft) return;
+  if (val === '__NEW__') { draft._addingCat = true; draft.d = ''; }
+  else { draft._addingCat = false; draft.d = val; }
+  edit(id || 0);
+}
 function pickDraftCat(c) { if (!draft) return; draft.d = c; draft._addingCat = false; edit(draft.key || 0); }
 
 function edit(id) {
@@ -387,9 +414,12 @@ function edit(id) {
     '<div class="row">' + f('l', 'الطول', true) + f('w', 'العرض', true) + f('h', 'الارتفاع', true) + '</div>' +
     '<div class="row">' + f('r', 'رف', true) + f('b', 'مربع', true) + '</div>' +
     '<div class="row">' + f('n', 'الاسم', false) + '</div>' +
-    '<div class="fbox"><div style="margin-bottom:6px">الوصف / النوع: <span style="color:#2563EB">' + esc(draft.d || 'اختر النوع') + '</span></div>' +
-    '<div class="chips">' + cats.map(function (c) { return '<button type="button" class="chip' + (draft.d === c ? ' on' : '') + '" onclick="pickDraftCat(\'' + esc(c).replace(/'/g, "\\'") + '\')">' + esc(c) + '</button>'; }).join('') +
-    '<button type="button" class="chip' + (draft._addingCat ? ' ok' : '') + '" onclick="draft._addingCat=true;edit(' + (id || 0) + ')">+ نوع جديد</button></div>' +
+    '<div class="fbox"><div style="margin-bottom:6px">الوصف / النوع</div>' +
+    '<select onchange="onDraftCatSelect(this.value,' + (id || 0) + ')">' +
+      '<option value=""' + (!draft.d && !draft._addingCat ? ' selected' : '') + '>— اختر النوع —</option>' +
+      cats.map(function (c) { return '<option value="' + esc(c) + '"' + (draft.d === c && !draft._addingCat ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') +
+      '<option value="__NEW__"' + (draft._addingCat ? ' selected' : '') + '>+ نوع جديد...</option>' +
+    '</select>' +
     (draft._addingCat ? '<input style="margin-top:8px" placeholder="اكتب النوع الجديد..." value="' + esc(draft.d || '') + '" oninput="draft.d=this.value">' : '') + '</div>' +
     (draft.photo_data ? '<img src="' + draft.photo_data + '">' : '') +
     '<input id="ios_file" type="file" accept="image/*" style="display:none" onchange="handleIosPhoto(this)">' +

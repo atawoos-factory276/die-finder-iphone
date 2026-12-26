@@ -60,12 +60,32 @@ function sanitizeDec(raw) {
 function num(s) { s = lat(s); return s === '' || isNaN(s) ? null : +s; }
 function norm(s) { return lat(s).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u0652ـ]/g, '').toLowerCase(); }
 
-function go(f, a) { navDir = 'fwd'; if (cur) stack.push(cur); cur = [f, a]; show(); }
-function back() {
-  if (cur && cur[0] === edit) draft = null;
-  if (!stack.length) { cur = [home, null]; show(); return false; }
-  navDir = 'back'; cur = stack.pop(); show(); return true;
+function go(f, a) {
+  navDir = 'fwd';
+  if (cur) {
+    stack.push(cur);
+    try { history.pushState({ depth: stack.length }, ''); } catch (e) {}
+  }
+  cur = [f, a];
+  show();
 }
+function back(fromPop) {
+  if (cur && cur[0] === edit) draft = null;
+  if (!stack.length) {
+    if (!fromPop) { cur = [home, null]; show(); }
+    return false;
+  }
+  navDir = 'back';
+  cur = stack.pop();
+  show();
+  if (!fromPop) {
+    try { history.replaceState({ depth: stack.length }, ''); } catch (e) {}
+  }
+  return true;
+}
+window.addEventListener('popstate', function () {
+  back(true);
+});
 function show() {
   cur[0](cur[1]);
   app.classList.remove('page-enter-fwd', 'page-enter-back');

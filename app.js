@@ -13,7 +13,7 @@ var cfg = Object.assign({}, window.APP_CONFIG || {}, savedCfg ? JSON.parse(saved
 if (!cfg.TURSO_URL && window.APP_CONFIG && window.APP_CONFIG.TURSO_URL) cfg.TURSO_URL = window.APP_CONFIG.TURSO_URL;
 
 var savedDies = readLS(DIES_KEY);
-var dies = savedDies ? JSON.parse(savedDies) : (window.SEED || []);
+var dies = savedDies ? JSON.parse(savedDies) : [];
 
 var q = { l: '', w: '', h: '', t: '2', tw: '2', th: '2', split: false, rotate: true, name: '' };
 var allQuery = '';
@@ -95,7 +95,17 @@ function tursoExec(sql, args) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.TURSO_TOKEN },
     body: JSON.stringify({ requests: [{ type: 'execute', stmt: { sql: sql, args: formatted } }, { type: 'close' }] })
-  }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }).then(function (r) {
+    if (r.status === 401 || r.status === 403) {
+      cfg.TURSO_TOKEN = '';
+      writeLS(CFG_KEY, JSON.stringify(cfg));
+      syncStatus = 'مفتاح الوصول غير صحيح — أعد إدخاله في الإعدادات';
+      if (cur && cur[0] === home) home();
+      throw new Error('HTTP ' + r.status);
+    }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  });
 }
 
 function pullFromCloud(silent) {
@@ -415,11 +425,16 @@ function del(b, id) {
 function settings() {
   app.innerHTML = head('الإعدادات والمزامنة') +
     '<div style="margin:8px 0">رابط قاعدة البيانات (Turso)<input style="font-size:15px;direction:ltr" id="c_url" value="' + esc(cfg.TURSO_URL || '') + '"></div>' +
-    '<div style="margin:8px 0">مفتاح الوصول (Token)<input style="font-size:15px;direction:ltr" id="c_tok" value="' + esc(cfg.TURSO_TOKEN || '') + '"></div>' +
+    (!cfg.TURSO_TOKEN ? '<div style="margin:8px 0">مفتاح الوصول (Token)<input type="password" style="font-size:15px;direction:ltr" id="c_tok" value=""></div>' : '') +
     '<button class="blue" onclick="saveCfg()">حفظ ومزامنة الآن</button>';
 }
 function saveCfg() {
-  cfg.TURSO_URL = $('c_url').value.trim(); cfg.TURSO_TOKEN = $('c_tok').value.trim();
+  cfg.TURSO_URL = $('c_url').value.trim();
+  var tokEl = $('c_tok');
+  if (tokEl) {
+    var tv = tokEl.value.trim();
+    if (tv) cfg.TURSO_TOKEN = tv;
+  }
   writeLS(CFG_KEY, JSON.stringify(cfg)); pullFromCloud(false); back();
 }
 

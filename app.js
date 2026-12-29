@@ -209,11 +209,36 @@ function dimHtml(d) {
   return '<span class="dim"><span>' + (d.l == null ? '؟' : d.l) + '</span><span>×</span><span>' + (d.w == null ? '؟' : d.w) + '</span><span>×</span><span>' + (d.h == null ? '؟' : d.h) + '</span></span>';
 }
 function locText(d) { return 'رف ' + esc(d.r == null ? '؟' : d.r) + '، مربع ' + esc(d.b == null ? '؟' : d.b); }
+function matchesQuery(d, s) {
+  if (!s) return true;
+  var cleanNum = s.replace(/^#+/, '').trim();
+  var ser = norm(d.s != null && d.s !== '' ? d.s : d.id);
+  var idStr = norm(d.id);
+  return norm(d.n).indexOf(s) >= 0 ||
+    (cleanNum && ser.indexOf(cleanNum) >= 0) ||
+    (cleanNum && idStr === cleanNum) ||
+    norm(d.d).indexOf(s) >= 0 ||
+    norm(d.notes).indexOf(s) >= 0 ||
+    norm('رف ' + (d.r == null ? '' : d.r) + ' مربع ' + (d.b == null ? '' : d.b)).indexOf(s) >= 0;
+}
+function boostExactSerial(arr, s) {
+  var cleanNum = s.replace(/^#+/, '').trim();
+  if (!cleanNum) return arr;
+  return arr.slice().sort(function (a, b) {
+    var ae = norm(a.s != null && a.s !== '' ? a.s : a.id) === cleanNum ? 0 : 1;
+    var be = norm(b.s != null && b.s !== '' ? b.s : b.id) === cleanNum ? 0 : 1;
+    return ae - be;
+  });
+}
 function card(d, extra, exact, rotated) {
+  var dieNo = (d.s != null && d.s !== '') ? d.s : d.id;
+  var badges = (exact ? '<span class="tag">✓ مطابق</span>' : '') + (rotated ? '<span class="tag-blue">طول/عرض مبدل</span>' : '');
   return '<button class="card' + (exact ? ' exact' : '') + '" onclick="go(detail,' + d.id + ')">' +
-    (exact ? '<span class="tag">✓ مطابق</span>' : '') +
-    (rotated ? '<span class="tag-blue">طول/عرض مبدل</span>' : '') +
-    '<div style="font-size:21px">' + esc(d.n || 'بدون اسم') + '</div>' +
+    (badges ? '<div style="margin-bottom:4px">' + badges + '</div>' : '') +
+    '<div class="card-head">' +
+      '<div class="card-title">' + esc(d.n || 'بدون اسم') + '</div>' +
+      '<span class="die-num">رقم ' + esc(dieNo) + '</span>' +
+    '</div>' +
     dimHtml(d) +
     (extra ? '<div style="font-size:17px">' + extra + '</div>' : '') +
     '<div>' + locText(d) + '</div></button>';
@@ -233,7 +258,7 @@ function home() {
     '</div>' +
     setupBanner +
     '<button class="blue big" onclick="go(size)">بحث بالمقاس</button>' +
-    '<button class="dark big" onclick="go(byName)">بحث بالاسم</button>' +
+    '<button class="dark big" onclick="go(byName)">بحث بالاسم أو الرقم</button>' +
     '<button onclick="go(allDies)">كل الاسطمبات (' + dies.length + ')</button>' +
     '<button onclick="go(shelves)">الأرفف والمربعات</button>' +
     '<button onclick="go(edit)">+ اسطمبة جديدة</button>' +
@@ -333,17 +358,18 @@ function results() {
 }
 
 function byName() {
-  app.innerHTML = head('بحث بالاسم') + '<input placeholder="اسم أو رقم" value="' + esc(q.name) + '" oninput="q.name=this.value;showList()"><div id="list"></div>';
+  app.innerHTML = head('بحث بالاسم أو الرقم') + '<input placeholder="اكتب اسم الاسطمبة أو رقمها" value="' + esc(q.name) + '" oninput="q.name=this.value;showList()"><div id="list"></div>';
   showList();
 }
 function showList() {
   var s = norm(q.name); if (!s) { $('list').innerHTML = ''; return; }
-  var raw = dies.filter(function (d) { return norm(d.n).indexOf(s) >= 0 || String(d.s) === s || norm(d.d).indexOf(s) >= 0; });
-  var r = sortList(raw.filter(function (d) {
+  var raw = dies.filter(function (d) { return matchesQuery(d, s); });
+  var r = raw.filter(function (d) {
     if (catFilter !== 'الكل' && d.d !== catFilter) return false;
     if (shelfFilter !== 'all' && String(d.r) !== shelfFilter) return false;
     return true;
-  }), false);
+  });
+  r = sortBy === 'closest' ? boostExactSerial(r, s) : sortList(r, false);
   $('list').innerHTML = '<div style="background:#E0ECFF;border-radius:14px;padding:8px 12px;margin:8px 0;font-size:17px">تبحث عن: <b>"' + esc(q.name) + '"</b> — ' + r.length + ' اسطمبة</div>' +
     (raw.length ? filterSortBar(false, 'showList') : '') + r.slice(0, 60).map(function (d) { return card(d); }).join('');
 }
@@ -354,12 +380,13 @@ function allDies() {
 }
 function renderAllList() {
   var s = norm(allQuery);
-  var r = sortList(dies.filter(function (d) {
-    if (s && norm(d.n).indexOf(s) < 0 && String(d.s) !== s && norm(d.d).indexOf(s) < 0) return false;
+  var raw = dies.filter(function (d) { return matchesQuery(d, s); });
+  var r = raw.filter(function (d) {
     if (catFilter !== 'الكل' && d.d !== catFilter) return false;
     if (shelfFilter !== 'all' && String(d.r) !== shelfFilter) return false;
     return true;
-  }), false);
+  });
+  r = (sortBy === 'closest' && s) ? boostExactSerial(r, s) : sortList(r, false);
   $('allList').innerHTML = '<p style="margin:8px 4px">عرض ' + Math.min(r.length, 100) + ' من ' + r.length + ' اسطمبة</p>' + filterSortBar(false, 'renderAllList') + r.slice(0, 100).map(function (d) { return card(d); }).join('');
 }
 
@@ -387,7 +414,7 @@ function detail(id) {
   app.innerHTML = head(esc(d.n || 'بدون اسم')) +
     (d.photo_data ? '<img src="' + d.photo_data + '">' : '') +
     '<div class="row"><div class="sign">رف<b>' + esc(d.r == null ? '؟' : d.r) + '</b></div><div class="sign">مربع<b>' + esc(d.b == null ? '؟' : d.b) + '</b></div></div>' +
-    dimHtml(d) + '<p style="text-align:center">رقم ' + esc(d.s) + ' • ' + esc(d.d) + '</p>' +
+    dimHtml(d) + '<div class="die-meta"><span class="die-num">رقم ' + esc((d.s != null && d.s !== '') ? d.s : d.id) + '</span>' + (d.d ? '<span>• ' + esc(d.d) + '</span>' : '') + '</div>' +
     '<button class="green" onclick="shareText(window._lastShare)">مشاركة</button>' +
     '<button class="dark" onclick="go(edit,' + id + ')">تعديل</button>';
 }
